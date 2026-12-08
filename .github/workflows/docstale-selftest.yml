@@ -1,0 +1,22 @@
+name: DocStale Self-Test
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths: ["**.py"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  docstale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: ./
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}

@@ -1,0 +1,80 @@
+name: DocStale
+description: Catch stale docs before they merge — analyze Python AST changes and verify affected Markdown sections with Google Gemini.
+author: DocStale Contributors
+branding:
+  icon: file-text
+  color: blue
+
+inputs:
+  gemini_api_key:
+    description: Google Gemini API key (passed from repository secret)
+    required: false
+    default: ""
+  github_token:
+    description: GitHub token for posting PR comments
+    required: false
+    default: ${{ github.token }}
+  docs_path:
+    description: Comma-separated Markdown doc files or folders
+    required: false
+    default: "README.md,docs/"
+  model:
+    description: Gemini model name
+    required: false
+    default: "gemini-2.5-flash"
+  comment_when_clean:
+    description: Post a PR comment even when no stale docs are found
+    required: false
+    default: "false"
+  max_sections:
+    description: Maximum number of LLM verification calls per run
+    required: false
+    default: "10"
+  fail_on_stale:
+    description: Fail the workflow step if stale docs are found
+    required: false
+    default: "false"
+
+outputs:
+  stale_count:
+    description: Number of stale documentation sections detected
+    value: ${{ steps.run.outputs.stale_count }}
+  checked_count:
+    description: Number of suspect documentation sections checked
+    value: ${{ steps.run.outputs.checked_count }}
+  report_path:
+    description: Path to the generated JSON report
+    value: ${{ steps.run.outputs.report_path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+
+    - name: Install DocStale
+      shell: bash
+      run: pip install --no-cache-dir "${{ github.action_path }}"
+
+    - name: Run DocStale
+      id: run
+      shell: bash
+      env:
+        INPUT_GEMINI_API_KEY: ${{ inputs.gemini_api_key }}
+        INPUT_GITHUB_TOKEN: ${{ inputs.github_token }}
+        INPUT_DOCS_PATH: ${{ inputs.docs_path }}
+        INPUT_MODEL: ${{ inputs.model }}
+        INPUT_COMMENT_WHEN_CLEAN: ${{ inputs.comment_when_clean }}
+        INPUT_MAX_SECTIONS: ${{ inputs.max_sections }}
+        INPUT_FAIL_ON_STALE: ${{ inputs.fail_on_stale }}
+      run: python -m docstale.main
+
+    - name: Upload DocStale report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: docstale-report
+        path: docstale-report.json
+        if-no-files-found: ignore
