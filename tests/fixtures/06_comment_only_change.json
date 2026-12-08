@@ -1,0 +1,9 @@
+{
+  "name": "comment_only_change",
+  "file_path": "src/service.py",
+  "base_source": "def start_server(port: int = 8080) -> None:\n    pass\n",
+  "head_source": "# Start the HTTP server on the configured port\ndef start_server(port: int = 8080) -> None:\n    pass\n",
+  "doc_markdown": "## Server\nRun `start_server(port=8080)` to boot the service.\n",
+  "expected_suspect": false,
+  "expected_stale": false
+}

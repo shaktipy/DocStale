@@ -1,0 +1,9 @@
+{
+  "name": "default_value_changed",
+  "file_path": "src/config.py",
+  "base_source": "def load_settings(timeout: int = 30) -> dict:\n    return {\"timeout\": timeout}\n",
+  "head_source": "def load_settings(timeout: int = 60) -> dict:\n    return {\"timeout\": timeout}\n",
+  "doc_markdown": "## Configuration\nCall `load_settings()` to load config. The default `timeout` is `30` seconds.\n",
+  "expected_suspect": true,
+  "expected_stale": true
+}

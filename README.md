@@ -1,0 +1,106 @@
+# DocStale
+
+**Catch stale docs before they merge.**
+
+## Problem & Origin
+
+Every time code changes in a pull request, documentation silently drifts out of sync—and reviewers rarely catch it because the docs aren't in the diff. DocStale was built from firsthand frustration with updating docs manually after code changes, bringing automated staleness checks directly into the GitHub PR workflow alongside code review.
+
+## Quick Start
+
+Add `.github/workflows/docstale.yml` to your repository:
+
+```yaml
+name: DocStale
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths: ["**.py"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  docstale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: <owner>/docstale@v1
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+```
+
+### Required Permissions & Secrets
+- `contents: read` — read repository files and git history (`fetch-depth: 0` is required so base and head SHAs are available).
+- `pull-requests: write` — post or update the DocStale PR comment.
+- `GEMINI_API_KEY` — add your Google Gemini API key in **Settings → Secrets and variables → Actions**. On fork PRs where secrets are withheld, DocStale exits `0` with a Job Summary notice.
+
+### Inputs & Outputs
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `gemini_api_key` | `""` | Google Gemini API key (passed from repo secret) |
+| `github_token` | `${{ github.token }}` | GitHub token for PR comments |
+| `docs_path` | `README.md,docs/` | Comma-separated Markdown files or folders |
+| `model` | `gemini-2.5-flash` | Gemini model name |
+| `comment_when_clean` | `false` | Post a PR comment even when nothing is stale |
+| `max_sections` | `10` | Max LLM calls per run |
+| `fail_on_stale` | `false` | Fail the workflow step if stale docs are found |
+
+| Output | Description |
+| --- | --- |
+| `stale_count` | Number of stale documentation sections found |
+| `checked_count` | Number of suspect sections checked |
+| `report_path` | Path to `docstale-report.json` |
+
+## How It Works
+
+```
+Pull Request (.py changed)
+  │
+  ▼
+[1] diff_reader      git diff base..head -> changed .py files
+  ▼
+[2] change_detector  AST compare (added/removed/signature/default/decorator/docstring)
+  ▼
+[3] doc_parser       Markdown -> heading-based sections + code refs
+  ▼
+[4] matcher          Deterministic symbol/parameter name matching -> suspects
+  ▼
+[5] verifier         1 structured Gemini call per suspect section (max_sections cap)
+  ▼
+[6] reporter         PR comment (<!-- docstale -->), Job Summary, docstale-report.json
+```
+
+## When Does DocStale Stay Quiet?
+DocStale is designed for low false-positive noise:
+- **Test/comment/whitespace-only changes:** Filtered deterministically in Stages 1–2; zero LLM calls, no PR comment.
+- **Pure body-logic refactors:** Ignored in v1 AST comparison; zero LLM calls, no PR comment.
+- **No matching doc sections:** Skips the LLM entirely; no PR comment.
+- **Verified accurate:** If the LLM confirms the docs are still accurate, no new PR comment is created (unless `comment_when_clean: true`). If a prior DocStale comment exists on the PR, it is updated in place to `DocStale: no stale docs as of <sha>`.
+
+## Where to Find History
+1. **PR Comment:** Single idempotent comment (`<!-- docstale -->`) updated on each push.
+2. **Job Summary:** Markdown table written on every run to `$GITHUB_STEP_SUMMARY`.
+3. **JSON Artifact:** `docstale-report.json` uploaded via `actions/upload-artifact` on every run.
+
+## Accuracy Evaluation
+
+The `tests/fixtures/` suite covers 8 core scenarios (run live with `GEMINI_API_KEY=... python tests/eval/run_eval.py`):
+
+| Fixture Case | Expected Suspect | Expected Stale | Deterministic Filter |
+| --- | --- | --- | --- |
+| `01_default_value_changed` | Yes | Yes | Verified in unit suite |
+| `02_parameter_renamed` | Yes | Yes | Verified in unit suite |
+| `03_function_removed` | Yes | Yes | Verified in unit suite |
+| `04_new_parameter_added` | Yes | Yes | Verified in unit suite |
+| `05_internal_refactor_same_behavior` | No | No | Filtered (no LLM call) |
+| `06_comment_only_change` | No | No | Filtered (no LLM call) |
+| `07_test_file_only_change` | No | No | Filtered (no LLM call) |
+| `08_doc_mentions_symbol_accurate` | Yes | No | Verified in unit suite |
+
+## Limitations & Roadmap (v1.1)
+- **v1 Limitations:** Python source files only; Markdown documentation only; pure internal function-body logic changes are not flagged; fork PRs without secrets skip LLM verification gracefully.
+- **v1.1 Roadmap:** Optional PDF report (`fpdf2`), internal behavior/body-logic change detection, and config-key / CLI-command detection.

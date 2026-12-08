@@ -1,0 +1,9 @@
+{
+  "name": "test_file_only_change",
+  "file_path": "tests/test_service.py",
+  "base_source": "def test_start_server() -> None:\n    assert True\n",
+  "head_source": "def test_start_server(timeout: int = 10) -> None:\n    assert timeout == 10\n",
+  "doc_markdown": "## Testing\nRun `test_start_server` via pytest.\n",
+  "expected_suspect": false,
+  "expected_stale": false
+}

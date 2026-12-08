@@ -1,0 +1,9 @@
+{
+  "name": "parameter_renamed",
+  "file_path": "src/client.py",
+  "base_source": "def fetch_user(user_id: str) -> dict:\n    return {\"id\": user_id}\n",
+  "head_source": "def fetch_user(account_id: str) -> dict:\n    return {\"id\": account_id}\n",
+  "doc_markdown": "## Fetching Users\nUse `fetch_user(user_id=\"123\")` to retrieve a user profile.\n",
+  "expected_suspect": true,
+  "expected_stale": true
+}

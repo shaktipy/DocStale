@@ -1,0 +1,9 @@
+{
+  "name": "internal_refactor_same_behavior",
+  "file_path": "src/math_utils.py",
+  "base_source": "def compute_total(items: list[int]) -> int:\n    total = 0\n    for i in items:\n        total += i\n    return total\n",
+  "head_source": "def compute_total(items: list[int]) -> int:\n    return sum(items)\n",
+  "doc_markdown": "## Totals\nUse `compute_total(items)` to sum a list of integers.\n",
+  "expected_suspect": false,
+  "expected_stale": false
+}

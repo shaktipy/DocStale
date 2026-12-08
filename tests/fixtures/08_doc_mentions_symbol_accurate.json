@@ -1,0 +1,9 @@
+{
+  "name": "doc_mentions_symbol_accurate",
+  "file_path": "src/cache.py",
+  "base_source": "def clear_cache(namespace: str | None = None) -> None:\n    \"\"\"Clear cache.\"\"\"\n    pass\n",
+  "head_source": "def clear_cache(namespace: str | None = None) -> None:\n    \"\"\"Clear cache entries for a namespace, or all namespaces when None.\"\"\"\n    pass\n",
+  "doc_markdown": "## Cache Management\nCall `clear_cache()` to reset cached entries. Pass `namespace` to target a specific bucket.\n",
+  "expected_suspect": true,
+  "expected_stale": false
+}

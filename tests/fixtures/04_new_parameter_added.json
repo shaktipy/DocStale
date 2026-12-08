@@ -1,0 +1,9 @@
+{
+  "name": "new_parameter_added",
+  "file_path": "src/exporter.py",
+  "base_source": "def export_csv(rows: list[dict]) -> str:\n    return \"\"\n",
+  "head_source": "def export_csv(rows: list[dict], delimiter: str) -> str:\n    return \"\"\n",
+  "doc_markdown": "## Exporting Data\nCall `export_csv(rows)` with a list of row dictionaries to generate CSV output.\n",
+  "expected_suspect": true,
+  "expected_stale": true
+}

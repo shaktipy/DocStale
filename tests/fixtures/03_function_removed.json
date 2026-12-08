@@ -1,0 +1,9 @@
+{
+  "name": "function_removed",
+  "file_path": "src/auth.py",
+  "base_source": "def legacy_login(token: str) -> bool:\n    return bool(token)\n",
+  "head_source": "def authenticate(token: str) -> bool:\n    return bool(token)\n",
+  "doc_markdown": "## Authentication\nCall `legacy_login(token)` to verify a session token.\n",
+  "expected_suspect": true,
+  "expected_stale": true
+}
