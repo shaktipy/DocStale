@@ -6,14 +6,14 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 DEFAULT_DOCS_PATH = ["README.md", "docs/"]
 
 
 class Settings(BaseModel):
     """Runtime settings for a single DocStale execution."""
 
-    gemini_api_key: str | None = None
+    groq_api_key: str | None = None
     github_token: str | None = None
     docs_path: list[str] = Field(default_factory=lambda: list(DEFAULT_DOCS_PATH))
     model: str = DEFAULT_MODEL
@@ -66,7 +66,7 @@ def _read_pr_context(event_path: str | None) -> tuple[int, str, str]:
 
 def load_settings() -> Settings:
     """Read action inputs (INPUT_*) and GitHub context into a validated Settings model."""
-    api_key = (os.environ.get("INPUT_GEMINI_API_KEY") or "").strip() or None
+    api_key = (os.environ.get("INPUT_GROQ_API_KEY") or "").strip() or None
     github_token = (
         os.environ.get("INPUT_GITHUB_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
     ).strip() or None
@@ -82,7 +82,7 @@ def load_settings() -> Settings:
     pr_number, base_sha, head_sha = _read_pr_context(os.environ.get("GITHUB_EVENT_PATH"))
 
     return Settings(
-        gemini_api_key=api_key,
+        groq_api_key=api_key,
         github_token=github_token,
         docs_path=docs_path,
         model=model,

@@ -7,7 +7,7 @@ from docstale.config import DEFAULT_MODEL, load_settings
 
 
 def test_load_settings_defaults(monkeypatch) -> None:
-    monkeypatch.delenv("INPUT_GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("INPUT_GROQ_API_KEY", raising=False)
     monkeypatch.delenv("INPUT_GITHUB_TOKEN", raising=False)
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     monkeypatch.delenv("INPUT_DOCS_PATH", raising=False)
@@ -18,7 +18,7 @@ def test_load_settings_defaults(monkeypatch) -> None:
     monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
 
     settings = load_settings()
-    assert settings.gemini_api_key is None
+    assert settings.groq_api_key is None
     assert settings.docs_path == ["README.md", "docs/"]
     assert settings.model == DEFAULT_MODEL
     assert settings.comment_when_clean is False
@@ -40,7 +40,7 @@ def test_load_settings_from_env_and_event(tmp_path: Path, monkeypatch) -> None:
         ),
         encoding="utf-8",
     )
-    monkeypatch.setenv("INPUT_GEMINI_API_KEY", "AIza-test")
+    monkeypatch.setenv("INPUT_GROQ_API_KEY", "gsk-test")
     monkeypatch.setenv("INPUT_GITHUB_TOKEN", "ghp-test")
     monkeypatch.setenv("INPUT_DOCS_PATH", "README.md, guide/")
     monkeypatch.setenv("INPUT_COMMENT_WHEN_CLEAN", "true")
@@ -50,7 +50,7 @@ def test_load_settings_from_env_and_event(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(event_file))
 
     settings = load_settings()
-    assert settings.gemini_api_key == "AIza-test"
+    assert settings.groq_api_key == "gsk-test"
     assert settings.github_token == "ghp-test"
     assert settings.docs_path == ["README.md", "guide/"]
     assert settings.comment_when_clean is True

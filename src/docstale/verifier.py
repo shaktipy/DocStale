@@ -116,7 +116,7 @@ def verify(suspects: list[Suspect], llm: LLMClient, settings: Settings) -> list[
                     )
                     continue
             except Exception as exc:
-                safe_msg = redact_secret(str(exc), settings.gemini_api_key)
+                safe_msg = redact_secret(str(exc), settings.groq_api_key)
                 last_error = f"LLM call failed: {safe_msg}"
                 break
 

@@ -8,3 +8,5 @@ build/
 .ruff_cache/
 docstale-report.json
 *.pdf
+.env
+.env.*

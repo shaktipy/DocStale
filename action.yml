@@ -1,13 +1,13 @@
 name: DocStale
-description: Catch stale docs before they merge — analyze Python AST changes and verify affected Markdown sections with Google Gemini.
+description: Catch stale docs before they merge — analyze Python AST changes and verify affected Markdown sections with Groq.
 author: DocStale Contributors
 branding:
   icon: file-text
   color: blue
 
 inputs:
-  gemini_api_key:
-    description: Google Gemini API key (passed from repository secret)
+  groq_api_key:
+    description: Groq API key (passed from repository secret)
     required: false
     default: ""
   github_token:
@@ -19,9 +19,9 @@ inputs:
     required: false
     default: "README.md,docs/"
   model:
-    description: Gemini model name
+    description: Groq model name
     required: false
-    default: "gemini-2.5-flash"
+    default: "openai/gpt-oss-120b"
   comment_when_clean:
     description: Post a PR comment even when no stale docs are found
     required: false
@@ -62,7 +62,7 @@ runs:
       id: run
       shell: bash
       env:
-        INPUT_GEMINI_API_KEY: ${{ inputs.gemini_api_key }}
+        INPUT_GROQ_API_KEY: ${{ inputs.groq_api_key }}
         INPUT_GITHUB_TOKEN: ${{ inputs.github_token }}
         INPUT_DOCS_PATH: ${{ inputs.docs_path }}
         INPUT_MODEL: ${{ inputs.model }}

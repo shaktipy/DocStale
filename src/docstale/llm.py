@@ -1,12 +1,10 @@
-"""LLM client protocol and Google Gemini SDK implementation."""
+"""LLM client protocol and Groq SDK implementation."""
 
 import logging
 import time
 from typing import Any, Protocol
 
-from google import genai
-from google.genai import errors as genai_errors
-from google.genai import types as genai_types
+from groq import APIConnectionError, APIError, APIStatusError, APITimeoutError, Groq
 
 logger = logging.getLogger(__name__)
 
@@ -26,8 +24,8 @@ def redact_secret(text: str, secret: str | None) -> str:
     return text
 
 
-class GeminiClient:
-    """Thin wrapper over the Google GenAI Python SDK with timeout and single retry."""
+class GroqClient:
+    """Thin wrapper over the Groq Python SDK with timeout and single retry."""
 
     def __init__(
         self,
@@ -40,41 +38,43 @@ class GeminiClient:
         self._api_key = api_key
         self._model = model
         self._max_tokens = max_tokens
-        self._client = client or genai.Client(
-            api_key=api_key,
-            http_options=genai_types.HttpOptions(timeout=int(timeout * 1000)),
-        )
+        self._client = client or Groq(api_key=api_key, timeout=timeout)
 
     def complete_json(self, system: str, user: str) -> str:
-        """Call Gemini generate_content at temperature 0 with 1 retry on transient failure."""
-        config = genai_types.GenerateContentConfig(
-            system_instruction=system,
-            temperature=0.0,
-            max_output_tokens=self._max_tokens,
-            response_mime_type="application/json",
-        )
+        """Call Groq chat completions at temperature 0 with 1 retry on transient failure."""
         last_exc: Exception | None = None
         for attempt in range(2):
             try:
-                response = self._client.models.generate_content(
+                response = self._client.chat.completions.create(
                     model=self._model,
-                    contents=user,
-                    config=config,
+                    messages=[
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": user},
+                    ],
+                    temperature=0.0,
+                    max_tokens=self._max_tokens,
+                    response_format={"type": "json_object"},
                 )
-                return (response.text or "").strip()
-            except (genai_errors.APIError, TimeoutError, ConnectionError) as exc:
+                content = response.choices[0].message.content if response.choices else ""
+                return (content or "").strip()
+            except (APITimeoutError, APIConnectionError, APIStatusError, APIError) as exc:
                 last_exc = exc
-                is_retryable = not isinstance(exc, genai_errors.ClientError) or exc.code == 429
+                status_code = getattr(exc, "status_code", None)
+                is_retryable = (
+                    isinstance(exc, (APITimeoutError, APIConnectionError))
+                    or status_code == 429
+                    or (isinstance(status_code, int) and status_code >= 500)
+                )
                 if attempt == 0 and is_retryable:
                     logger.warning(
-                        "Gemini transient error (%s), retrying once...", type(exc).__name__
+                        "Groq transient error (%s), retrying once...", type(exc).__name__
                     )
                     time.sleep(1.0)
                     continue
                 break
             except Exception as exc:
                 sanitized = redact_secret(str(exc), self._api_key)
-                raise RuntimeError(f"Gemini API error: {sanitized}") from exc
+                raise RuntimeError(f"Groq API error: {sanitized}") from exc
 
         sanitized = redact_secret(str(last_exc), self._api_key)
-        raise RuntimeError(f"Gemini API error after retry: {sanitized}") from last_exc
+        raise RuntimeError(f"Groq API error after retry: {sanitized}") from last_exc
