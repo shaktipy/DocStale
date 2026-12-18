@@ -13,6 +13,7 @@ class FakeGitHub:
     def __init__(self, has_existing: bool = False) -> None:
         self.has_existing = has_existing
         self.comments: list[str] = []
+        self.suggestions: list = []
 
     def has_comment(self, pr_number: int) -> bool:
         return self.has_existing
@@ -20,6 +21,9 @@ class FakeGitHub:
     def upsert_comment(self, pr_number: int, body: str) -> None:
         self.comments.append(body)
         self.has_existing = True
+
+    def post_suggestions(self, pr_number: int, suggestions: list) -> None:
+        self.suggestions.extend(suggestions)
 
 
 class FakeLLM:
@@ -54,7 +58,7 @@ def test_fork_pr_missing_api_key_exits_zero(tmp_path: Path, monkeypatch) -> None
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
 
-    code = run_pipeline(Settings(gemini_api_key=None, pr_number=10, head_sha="abc1234"))
+    code = run_pipeline(Settings(groq_api_key=None, pr_number=10, head_sha="abc1234"))
     assert code == 0
     assert "fork PRs" in summary.read_text(encoding="utf-8")
     assert "stale_count=0" in output.read_text(encoding="utf-8")
@@ -81,7 +85,7 @@ def test_clean_state_updates_existing_comment_only(tmp_path: Path, monkeypatch) 
     gh_no_existing = FakeGitHub(has_existing=False)
     llm = FakeLLM('{"stale": false, "reason": "Still accurate.", "suggested_fix": null}')
     settings = Settings(
-        gemini_api_key="AIza-test",
+        groq_api_key="gsk-test",
         docs_path=[str(doc)],
         pr_number=5,
         base_sha="base",
@@ -125,8 +129,12 @@ def test_stale_doc_posts_comment_and_respects_fail_on_stale(tmp_path: Path, monk
             }
         )
     )
+    monkeypatch.setattr(
+        "docstale.main.get_changed_doc_lines",
+        lambda b, h: {str(doc).replace("\\", "/").lstrip("./"): {1, 2}},
+    )
     settings = Settings(
-        gemini_api_key="AIza-test",
+        groq_api_key="gsk-test",
         docs_path=[str(doc)],
         pr_number=5,
         base_sha="base",
@@ -137,3 +145,5 @@ def test_stale_doc_posts_comment_and_respects_fail_on_stale(tmp_path: Path, monk
     assert code == 1
     assert len(gh.comments) == 1
     assert "1 stale doc section found" in gh.comments[0]
+    assert len(gh.suggestions) == 1
+    assert "```suggestion" in gh.suggestions[0].body

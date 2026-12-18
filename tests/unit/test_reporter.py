@@ -8,6 +8,7 @@ from docstale.reporter import (
     COMMENT_MARKER,
     build_comment,
     build_report,
+    build_suggestions,
     build_summary,
     write_json,
 )
@@ -115,3 +116,46 @@ def test_diff_fence_longer_than_content_backticks() -> None:
     comment = build_comment(report, section_texts={("README.md", 1, 5): sec.text})
     assert "````diff" in comment
     assert "\n````" in comment
+
+
+def test_build_suggestions_filters_to_changed_lines() -> None:
+    sec_in_diff = DocSection(
+        file="docs/api.md",
+        heading_path=["API"],
+        start_line=10,
+        end_line=12,
+        text="# API\n`foo(1)`",
+        code_refs=["foo"],
+    )
+    sec_outside_diff = DocSection(
+        file="README.md",
+        heading_path=["Intro"],
+        start_line=1,
+        end_line=3,
+        text="# Intro\n`foo(1)`",
+        code_refs=["foo"],
+    )
+    verdicts = [
+        Verdict(
+            section=sec_in_diff,
+            changes=[],
+            stale=True,
+            reason="Default changed.",
+            suggested_fix="# API\n`foo(2)`",
+            status="ok",
+        ),
+        Verdict(
+            section=sec_outside_diff,
+            changes=[],
+            stale=True,
+            reason="Default changed.",
+            suggested_fix="# Intro\n`foo(2)`",
+            status="ok",
+        ),
+    ]
+    suggestions = build_suggestions(verdicts, {"docs/api.md": {10, 11, 12}})
+    assert len(suggestions) == 1
+    assert suggestions[0].path == "docs/api.md"
+    assert suggestions[0].start_line == 10
+    assert suggestions[0].end_line == 12
+    assert "```suggestion\n# API\n`foo(2)`\n```" in suggestions[0].body

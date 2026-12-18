@@ -1,6 +1,6 @@
 """Unit tests for docstale.diff_reader."""
 
-from docstale.diff_reader import get_changed_files, is_test_file
+from docstale.diff_reader import get_changed_doc_lines, get_changed_files, is_test_file
 
 
 def test_is_test_file() -> None:
@@ -59,3 +59,27 @@ index 1111111..2222222 100644
     assert files[0].base_source == "def foo(a=1): pass"
     assert files[0].head_source == "def foo(a=2): pass"
     assert ["merge-base", "base", "head"] in calls
+
+
+def test_get_changed_doc_lines(monkeypatch) -> None:
+    sample_diff = """diff --git a/README.md b/README.md
+index 1111111..2222222 100644
+--- a/README.md
++++ b/README.md
+@@ -1,2 +1,3 @@
+ # Title
+-Old line
++New line
++Extra line
+"""
+
+    def fake_run_git(args: list[str]) -> str:
+        if args[0] == "merge-base":
+            return "mbase\n"
+        if args[0] == "diff":
+            return sample_diff
+        raise AssertionError(f"Unexpected git args: {args}")
+
+    monkeypatch.setattr("docstale.diff_reader._run_git", fake_run_git)
+    doc_lines = get_changed_doc_lines("base", "head")
+    assert doc_lines == {"README.md": {1, 2, 3}}

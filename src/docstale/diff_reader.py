@@ -103,3 +103,31 @@ def get_changed_files(base_sha: str, head_sha: str) -> list[ChangedFile]:
         )
 
     return changed_files
+
+
+def get_changed_doc_lines(base_sha: str, head_sha: str) -> dict[str, set[int]]:
+    """Return target line numbers in the PR diff for changed Markdown files."""
+    if not base_sha or not head_sha:
+        return {}
+
+    effective_base = _resolve_merge_base(base_sha, head_sha)
+    diff_text = _run_git(["diff", "--no-color", "--unified=3", f"{effective_base}..{head_sha}"])
+    patch = PatchSet(diff_text)
+    doc_lines: dict[str, set[int]] = {}
+
+    for patched_file in patch:
+        if patched_file.is_removed_file:
+            continue
+        target_path = _strip_diff_prefix(patched_file.target_file)
+        if not target_path.lower().endswith(".md"):
+            continue
+
+        lines: set[int] = set()
+        for hunk in patched_file:
+            for line in hunk:
+                if line.target_line_no is not None and not line.is_removed:
+                    lines.add(line.target_line_no)
+        if lines:
+            doc_lines[target_path] = lines
+
+    return doc_lines

@@ -7,13 +7,19 @@ from pathlib import Path
 
 from docstale.change_detector import detect_changes
 from docstale.config import Settings, load_settings
-from docstale.diff_reader import get_changed_files
+from docstale.diff_reader import get_changed_doc_lines, get_changed_files
 from docstale.doc_parser import parse_docs
 from docstale.github_client import GitHubClient, PyGithubClient
-from docstale.llm import GeminiClient, LLMClient, redact_secret
+from docstale.llm import GroqClient, LLMClient, redact_secret
 from docstale.matcher import find_suspects
 from docstale.models import Report
-from docstale.reporter import build_comment, build_report, build_summary, write_json
+from docstale.reporter import (
+    build_comment,
+    build_report,
+    build_suggestions,
+    build_summary,
+    write_json,
+)
 from docstale.verifier import verify
 
 logging.basicConfig(
@@ -72,9 +78,9 @@ def run_pipeline(
     """Execute the DocStale pipeline with optional injected LLM and GitHub clients."""
     warnings: list[str] = []
 
-    if not settings.gemini_api_key and llm is None:
+    if not settings.groq_api_key and llm is None:
         notice = (
-            "Gemini API key is not available (common on fork PRs where repository secrets "
+            "Groq API key is not available (common on fork PRs where repository secrets "
             "are withheld). Skipping DocStale verification."
         )
         logger.info(notice)
@@ -131,8 +137,8 @@ def run_pipeline(
             return 0
 
         if llm is None:
-            assert settings.gemini_api_key is not None
-            llm = GeminiClient(api_key=settings.gemini_api_key, model=settings.model)
+            assert settings.groq_api_key is not None
+            llm = GroqClient(api_key=settings.groq_api_key, model=settings.model)
 
         verdicts = verify(suspects, llm, settings)
         logger.info("Stage 5 verifier: %d verdict(s)", len(verdicts))
@@ -156,6 +162,10 @@ def run_pipeline(
                         section_texts=section_texts,
                     )
                     gh.upsert_comment(settings.pr_number, comment_body)
+                    changed_doc_lines = get_changed_doc_lines(settings.base_sha, settings.head_sha)
+                    suggestions = build_suggestions(verdicts, changed_doc_lines)
+                    if suggestions:
+                        gh.post_suggestions(settings.pr_number, suggestions)
                 except Exception as exc:
                     msg = f"Failed to post PR comment: {exc}"
                     logger.warning(msg)
@@ -171,7 +181,7 @@ def run_pipeline(
         return 0
 
     except Exception as exc:
-        safe_err = redact_secret(str(exc), settings.gemini_api_key)
+        safe_err = redact_secret(str(exc), settings.groq_api_key)
         msg = f"DocStale encountered a non-fatal error: {safe_err}"
         logger.warning(msg)
         warnings.append(msg)

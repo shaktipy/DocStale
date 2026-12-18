@@ -88,3 +88,12 @@ class Report(BaseModel):
     stale: int
     skipped: int
     results: list[ReportItem]
+
+
+class ReviewSuggestion(BaseModel):
+    """Inline GitHub PR review suggestion comment for a stale doc section."""
+
+    path: str
+    start_line: int
+    end_line: int
+    body: str

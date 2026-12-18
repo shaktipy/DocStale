@@ -5,7 +5,7 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from docstale.models import Report, ReportItem, Verdict
+from docstale.models import Report, ReportItem, ReviewSuggestion, Verdict
 
 COMMENT_MARKER = "<!-- docstale -->"
 _BACKTICK_RUN_RE = re.compile(r"`+")
@@ -217,3 +217,44 @@ def write_json(report: Report, path: str | Path) -> None:
     """Write the Report model as formatted JSON to the given path."""
     target = Path(path)
     target.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+
+def build_suggestions(
+    verdicts: list[Verdict],
+    changed_doc_lines: dict[str, set[int]],
+) -> list[ReviewSuggestion]:
+    """Build GitHub suggestion blocks for stale sections whose lines are in the PR diff."""
+    if not changed_doc_lines:
+        return []
+
+    suggestions: list[ReviewSuggestion] = []
+    for verdict in verdicts:
+        if not verdict.stale or verdict.status != "ok" or not verdict.suggested_fix:
+            continue
+
+        norm_path = verdict.section.file.replace("\\", "/").lstrip("./")
+        diff_lines = changed_doc_lines.get(norm_path)
+        if not diff_lines:
+            continue
+
+        start = verdict.section.start_line
+        end = verdict.section.end_line
+        if start <= 0 or end < start:
+            continue
+        if not all(ln in diff_lines for ln in range(start, end + 1)):
+            continue
+
+        fence = _fence_for_content(verdict.suggested_fix)
+        body = (
+            f"**DocStale:** {verdict.reason}\n\n{fence}suggestion\n{verdict.suggested_fix}\n{fence}"
+        )
+        suggestions.append(
+            ReviewSuggestion(
+                path=norm_path,
+                start_line=start,
+                end_line=end,
+                body=body,
+            )
+        )
+
+    return suggestions
