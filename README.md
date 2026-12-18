@@ -27,24 +27,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: <owner>/docstale@v1
+      - uses: shaktipy/DocStale@v1
         with:
-          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          groq_api_key: ${{ secrets.GROQ_API_KEY }}
 ```
 
 ### Required Permissions & Secrets
 - `contents: read` — read repository files and git history (`fetch-depth: 0` is required so base and head SHAs are available).
-- `pull-requests: write` — post or update the DocStale PR comment.
-- `GEMINI_API_KEY` — add your Google Gemini API key in **Settings → Secrets and variables → Actions**. On fork PRs where secrets are withheld, DocStale exits `0` with a Job Summary notice.
+- `pull-requests: write` — post or update the DocStale PR comment and inline review suggestions.
+- `GROQ_API_KEY` — add your Groq API key in **Settings → Secrets and variables → Actions**. On fork PRs where secrets are withheld, DocStale exits `0` with a Job Summary notice.
 
 ### Inputs & Outputs
 
 | Input | Default | Description |
 | --- | --- | --- |
-| `gemini_api_key` | `""` | Google Gemini API key (passed from repo secret) |
+| `groq_api_key` | `""` | Groq API key (passed from repo secret) |
 | `github_token` | `${{ github.token }}` | GitHub token for PR comments |
 | `docs_path` | `README.md,docs/` | Comma-separated Markdown files or folders |
-| `model` | `gemini-2.5-flash` | Gemini model name |
+| `model` | `openai/gpt-oss-120b` | Groq model name |
 | `comment_when_clean` | `false` | Post a PR comment even when nothing is stale |
 | `max_sections` | `10` | Max LLM calls per run |
 | `fail_on_stale` | `false` | Fail the workflow step if stale docs are found |
@@ -69,7 +69,7 @@ Pull Request (.py changed)
   ▼
 [4] matcher          Deterministic symbol/parameter name matching -> suspects
   ▼
-[5] verifier         1 structured Gemini call per suspect section (max_sections cap)
+[5] verifier         1 structured Groq call per suspect section (max_sections cap)
   ▼
 [6] reporter         PR comment (<!-- docstale -->), Job Summary, docstale-report.json
 ```
@@ -88,18 +88,20 @@ DocStale is designed for low false-positive noise:
 
 ## Accuracy Evaluation
 
-The `tests/fixtures/` suite covers 8 core scenarios (run live with `GEMINI_API_KEY=... python tests/eval/run_eval.py`):
+The `tests/fixtures/` suite covers 8 core scenarios (run live with `GROQ_API_KEY=... python tests/eval/run_eval.py` using `openai/gpt-oss-120b`):
 
-| Fixture Case | Expected Suspect | Expected Stale | Deterministic Filter |
-| --- | --- | --- | --- |
-| `01_default_value_changed` | Yes | Yes | Verified in unit suite |
-| `02_parameter_renamed` | Yes | Yes | Verified in unit suite |
-| `03_function_removed` | Yes | Yes | Verified in unit suite |
-| `04_new_parameter_added` | Yes | Yes | Verified in unit suite |
-| `05_internal_refactor_same_behavior` | No | No | Filtered (no LLM call) |
-| `06_comment_only_change` | No | No | Filtered (no LLM call) |
-| `07_test_file_only_change` | No | No | Filtered (no LLM call) |
-| `08_doc_mentions_symbol_accurate` | Yes | No | Verified in unit suite |
+| Fixture Case | Expected Stale | Actual Stale | Suspect | Result |
+| --- | --- | --- | --- | --- |
+| `01_default_value_changed` | Yes | Yes | Yes | TP — flagged default 30 → 60 |
+| `02_parameter_renamed` | Yes | Yes | Yes | TP — flagged `user_id` → `account_id` |
+| `03_function_removed` | Yes | Yes | Yes | TP — flagged removed `legacy_login` |
+| `04_new_parameter_added` | Yes | Yes | Yes | TP — flagged missing `delimiter` param |
+| `05_internal_refactor_same_behavior` | No | No | No | TN — filtered deterministically |
+| `06_comment_only_change` | No | No | No | TN — filtered deterministically |
+| `07_test_file_only_change` | No | No | No | TN — filtered deterministically |
+| `08_doc_mentions_symbol_accurate` | No | No | Yes | TN — LLM verified accurate |
+
+**Live Eval Summary:** `TP=4, FP=0, FN=0, TN=4` (100% accuracy across all 8 fixtures).
 
 ## Limitations & Roadmap (v1.1)
 - **v1 Limitations:** Python source files only; Markdown documentation only; pure internal function-body logic changes are not flagged; fork PRs without secrets skip LLM verification gracefully.

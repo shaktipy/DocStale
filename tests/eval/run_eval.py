@@ -1,4 +1,4 @@
-"""Manual evaluation runner for DocStale accuracy fixtures (uses GEMINI_API_KEY)."""
+"""Manual evaluation runner for DocStale accuracy fixtures (uses GROQ_API_KEY)."""
 
 import json
 import os
@@ -10,25 +10,41 @@ from docstale.change_detector import detect_changes
 from docstale.config import DEFAULT_MODEL, Settings
 from docstale.diff_reader import is_test_file
 from docstale.doc_parser import parse_docs
-from docstale.llm import GeminiClient
+from docstale.llm import GroqClient
 from docstale.matcher import find_suspects
 from docstale.models import ChangedFile
 from docstale.verifier import verify
 
 
+def _load_dotenv(env_path: Path) -> None:
+    """Load simple KEY=VALUE pairs from .env into os.environ if not already set."""
+    if not env_path.is_file():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip("\"'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
 def main() -> int:
     """Run all JSON fixtures in tests/fixtures/ and print an accuracy metrics table."""
-    api_key = os.environ.get("GEMINI_API_KEY")
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    _load_dotenv(repo_root / ".env")
+
+    api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
-        print("Error: GEMINI_API_KEY environment variable is required.", file=sys.stderr)
+        print("Error: GROQ_API_KEY environment variable is required.", file=sys.stderr)
         return 1
 
-    fixtures_dir = Path(__file__).resolve().parent.parent / "fixtures"
+    fixtures_dir = repo_root / "tests" / "fixtures"
     fixture_files = sorted(fixtures_dir.glob("*.json"))
-    settings = Settings(
-        gemini_api_key=api_key, model=os.environ.get("DOCSTALE_MODEL", DEFAULT_MODEL)
-    )
-    llm = GeminiClient(api_key=api_key, model=settings.model)
+    settings = Settings(groq_api_key=api_key, model=os.environ.get("DOCSTALE_MODEL", DEFAULT_MODEL))
+    llm = GroqClient(api_key=api_key, model=settings.model)
 
     tp = fp = fn = tn = 0
     print("| Case | Expected | Actual | Suspect | Reason |")
