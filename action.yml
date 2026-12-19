@@ -1,4 +1,4 @@
-name: DocStale
+name: DocStalePower
 description: Catch stale docs before they merge — analyze Python AST changes and verify affected Markdown sections with Groq.
 author: DocStale Contributors
 branding:
