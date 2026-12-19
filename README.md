@@ -6,6 +6,26 @@
 
 Every time code changes in a pull request, documentation silently drifts out of sync—and reviewers rarely catch it because the docs aren't in the diff. DocStale was built from firsthand frustration with updating docs manually after code changes, bringing automated staleness checks directly into the GitHub PR workflow alongside code review.
 
+## See It in Action
+
+Walkthrough from a real PR ([PR #2](https://github.com/shaktipy/DocStale/pull/2)):
+
+1. **Stale section detected + inline GitHub suggestion** (ready for 1-click commit when the doc is in the PR diff):
+
+   ![Stale doc detected with inline suggestion](docs/images/01-stale-detected-suggestion.png)
+
+2. **PR comment with exact reason and diff fix** (flagging the stale section and why it drifted):
+
+   ![PR comment showing stale doc details](docs/images/02-pr-comment-diff-details.png)
+
+3. **Suggested fix diff block** (continuation of the minimal, style-preserving diff in the PR comment):
+
+   ![PR comment diff fix block](docs/images/03-pr-comment-diff-continued.png)
+
+4. **Automatic clean-state update** (after applying the fix, DocStale edits the existing comment to `no stale docs as of <sha>` instead of posting a duplicate):
+
+   ![Clean state PR comment updated in place](docs/images/04-clean-state-comment-updated.png)
+
 ## Quick Start
 
 Add `.github/workflows/docstale.yml` to your repository:
