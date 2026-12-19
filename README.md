@@ -55,7 +55,7 @@ jobs:
 ### Required Permissions & Secrets
 - `contents: read` — read repository files and git history (`fetch-depth: 0` is required so base and head SHAs are available).
 - `pull-requests: write` — post or update the DocStale PR comment and inline review suggestions.
-- `GROQ_API_KEY` — add your Groq API key in **Settings → Secrets and variables → Actions**. On fork PRs where secrets are withheld, DocStale exits `0` with a Job Summary notice.
+- `GROQ_API_KEY` — add your Groq API key in **Settings → Secrets and variables → Actions**. Works on Groq's free tier (no credit card required), and deterministic filters in Stages 1–4 ensure the LLM is only called for matching suspect sections. On fork PRs or runs where the secret is unavailable, DocStale exits `0` with a Job Summary notice without failing CI.
 
 ### Inputs & Outputs
 
@@ -106,9 +106,9 @@ DocStale is designed for low false-positive noise:
 2. **Job Summary:** Markdown table written on every run to `$GITHUB_STEP_SUMMARY`.
 3. **JSON Artifact:** `docstale-report.json` uploaded via `actions/upload-artifact` on every run.
 
-## Accuracy Evaluation
+## Sanity Evaluation Suite
 
-The `tests/fixtures/` suite covers 8 core scenarios (run live with `GROQ_API_KEY=... python tests/eval/run_eval.py` using `openai/gpt-oss-120b`):
+The `tests/fixtures/` sanity suite covers 8 core drift and no-noise scenarios (run live with `GROQ_API_KEY=... python tests/eval/run_eval.py` using `openai/gpt-oss-120b`):
 
 | Fixture Case | Expected Stale | Actual Stale | Suspect | Result |
 | --- | --- | --- | --- | --- |
@@ -121,7 +121,7 @@ The `tests/fixtures/` suite covers 8 core scenarios (run live with `GROQ_API_KEY
 | `07_test_file_only_change` | No | No | No | TN — filtered deterministically |
 | `08_doc_mentions_symbol_accurate` | No | No | Yes | TN — LLM verified accurate |
 
-**Live Eval Summary:** `TP=4, FP=0, FN=0, TN=4` (100% accuracy across all 8 fixtures).
+**Live Sanity Check:** `TP=4, FP=0, FN=0, TN=4` (8/8 expected verdicts on the 8-scenario sanity suite).
 
 ## Limitations & Roadmap (v1.1)
 - **v1 Limitations:** Python source files only; Markdown documentation only; pure internal function-body logic changes are not flagged; fork PRs without secrets skip LLM verification gracefully.
